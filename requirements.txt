@@ -1,0 +1,8 @@
+pytest==9.0.3
+playwright==1.65.0
+pytest-playwright
+python-dotenv
+openpyxl==3.1.5
+python-docx==1.2.0
+lxml
+allure-pytest

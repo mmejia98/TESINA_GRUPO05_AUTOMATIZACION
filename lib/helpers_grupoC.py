@@ -10,9 +10,11 @@ UA_ESCRITORIO = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
 
 
 @pytest.fixture(scope="session")
-def browser_context_args(browser_context_args):
+def browser_context_args(browser_context_args, pytestconfig):
     """La plataforma redirige a /SoloEscritorio si el agente es 'HeadlessChrome'. Se declara Chrome de
     escritorio, equivalente a abrir el navegador de un usuario real (alternativa: ?tablet=1 en la URL)."""
+    if pytestconfig.getoption("--perfil"):
+        return browser_context_args   # adaptabilidad: no se fuerza el escritorio
     return {**browser_context_args, "user_agent": UA_ESCRITORIO,
             "viewport": {"width": 1366, "height": 900}, "locale": "es-SV"}
 

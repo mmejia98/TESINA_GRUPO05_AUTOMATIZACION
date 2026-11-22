@@ -16,8 +16,11 @@ UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like
 
 
 @pytest.fixture
-def escritorio(browser, ev_dummy=None):
-    ctx = browser.new_context(viewport={"width": 1366, "height": 900}, user_agent=UA, locale="es-SV")
+def escritorio(browser, browser_context_args, pytestconfig, ev_dummy=None):
+    if pytestconfig.getoption("--perfil"):   # adaptabilidad: contexto del navegador o dispositivo emulado
+        ctx = browser.new_context(**browser_context_args)
+    else:
+        ctx = browser.new_context(viewport={"width": 1366, "height": 900}, user_agent=UA, locale="es-SV")
     pg = ctx.new_page()
     login(pg, *C.CUENTA_1)
     yield pg

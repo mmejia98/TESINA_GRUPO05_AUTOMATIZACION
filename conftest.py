@@ -16,13 +16,17 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-import pytest
+import pytest, allure
 
 sys.path.insert(0, str(Path(__file__).parent))
 from lib import config as C  # noqa: E402
 from lib.helpers import Evidencia, login  # noqa: E402
 
 RE_CP = re.compile(r"CP[-_]\d{3}")
+
+# Casos automatizados de los flujos de medicion FM-1 a FM-5 (Tabla G4). CP-045 es manual.
+CASOS_ADAPTABILIDAD = {"CP-001", "CP-037", "CP-072", "CP-085", "CP-104", "CP-116", "CP-142", "CP-144"}
+
 _5XX_SEGUIDOS = {"n": 0}
 
 
@@ -31,7 +35,20 @@ def pytest_addoption(parser):
     parser.addoption("--fuera-de-ventana", action="store_true",
                      help="Excepcion autorizada por el responsable tecnico (queda en el registro).")
     parser.addoption("--autoriza", default="", help="Nombre de quien autoriza la excepcion.")
+    parser.addoption("--perfil", default="", help="Perfil de la verificacion de adaptabilidad (firefox, webkit, android, iphone). Vacio en la corrida estandar.")
 
+
+def pytest_configure(config):
+    perfil = config.getoption("--perfil")
+    if perfil:  # evidencias separadas por perfil: no reemplazan las de la corrida estandar en Chromium
+        C.EVIDENCIAS = C.EVIDENCIAS / "adaptabilidad" / perfil
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_collection_modifyitems(config, items):
+    for item in items:
+        if _cp_de(item) in CASOS_ADAPTABILIDAD:
+            item.add_marker(pytest.mark.adaptabilidad)
 
 def pytest_sessionstart(session):
     session.config._t0 = time.time()
@@ -73,10 +90,20 @@ def _tomar_candado():
 
 # ----------------------------------------------------------------- navegador
 @pytest.fixture(scope="session")
-def browser_context_args(browser_context_args):
+def browser_context_args(browser_context_args, pytestconfig):
+    if pytestconfig.getoption("--perfil"):
+        # Adaptabilidad: se respeta el viewport y el agente del navegador o del dispositivo emulado (--device)
+        return {**browser_context_args, "locale": "es-SV", "ignore_https_errors": False}
     return {**browser_context_args, "viewport": {"width": 1366, "height": 800},
             "locale": "es-SV", "ignore_https_errors": False}
 
+@pytest.fixture(autouse=True)
+def _perfil_allure(request):
+    """En el reporte de Allure, cada perfil aparece como una ejecucion distinta (no como reintento)."""
+    perfil = request.config.getoption("--perfil")
+    if perfil:
+        allure.dynamic.parameter("perfil", perfil)
+        allure.dynamic.tag(perfil)
 
 @pytest.fixture(autouse=True)
 def _vigilar_5xx(page, request):
@@ -141,6 +168,8 @@ def pytest_runtest_makereport(item, call):
             "cp": _cp_de(item), "prueba": item.nodeid, "resultado": rep.outcome,
             "duracion_s": round(rep.duration, 2), "fecha": datetime.now().isoformat(timespec="seconds"),
             "navegador": item.config.getoption("--browser") or ["chromium"],
+            "perfil": item.config.getoption("--perfil") or "estandar",
+            "dispositivo": item.config.getoption("--device") or "",
             "ventana": getattr(item.config, "_ventana", {}),
             "errores_5xx": getattr(item, "_5xx", []),
             "mensaje": (str(call.excinfo.value)[:600] if call.excinfo else ""),
@@ -149,6 +178,7 @@ def pytest_runtest_makereport(item, call):
         C.RESULTADOS.mkdir(exist_ok=True)
         nav = resultado["navegador"]
         nav = nav[0] if isinstance(nav, list) else nav
+        nav = item.config.getoption("--perfil") or nav
         with open(C.RESULTADOS / f"ciclo{C.CICLO}_{nav}.jsonl", "a", encoding="utf-8") as f:
             f.write(json.dumps(resultado, ensure_ascii=False) + "\n")
 

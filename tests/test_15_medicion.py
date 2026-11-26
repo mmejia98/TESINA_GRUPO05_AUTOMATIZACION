@@ -98,15 +98,20 @@ def _rtt_ms(page):
 
 
 def verificar_acceso(page, momento: str) -> bool:
-    """Una verificacion FI-2: carga la pantalla de acceso y registra hora, codigo y resultado."""
-    t = time.perf_counter()
-    ok, codigo = False, 0
+    """Una verificacion FI-2: carga la pantalla de acceso SIN SESION y registra hora, codigo y resultado.
+    Usa contexto anonimo para medir disponibilidad desde perspectiva de usuario anonimo (FI-2)."""
+    ctx = page.context.browser.new_context()
+    codigo = 0
     try:
-        r = page.context.request.get(f"{C.URL}/Acceso", timeout=20000)
+        p = ctx.new_page()
+        t = time.perf_counter()
+        r = p.request.get(f"{C.URL}/Acceso", timeout=20000)
         codigo = r.status
         ok = r.status == 200 and "INGRESAR" in r.text().upper()
     except Exception:
         ok = False
+    finally:
+        ctx.close()
     _escribir(CSV_ACC, CAB_ACC, [datetime.now().isoformat(timespec="seconds"), C.CICLO, momento, codigo,
                                  round((time.perf_counter() - t) * 1000), "ok" if ok else "fallo"])
     return ok

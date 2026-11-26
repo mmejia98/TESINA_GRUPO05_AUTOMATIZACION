@@ -71,8 +71,14 @@ def test_CP_006_cerrar_sesion(page, ev):
 
 def test_CP_007_cambiar_clave_actual_incorrecta(page, ev):
     login(page, *C.CUENTA_1)
-    page.goto(f"{C.URL}/SistemaWeb/Perfil/1041")
-    page.get_by_text(re.compile("Cambiar Contraseña", re.I)).first.click()
+    from lib.helpers_grupoA import id_perfil
+    pid = id_perfil(page)
+    page.goto(f"{C.URL}/SistemaWeb/Perfil/{pid}")
+    page.wait_for_load_state("load")
+    page.wait_for_timeout(1500)
+    # Buscar el enlace/botón "Cambiar Contraseña" con selector más flexible
+    btn = page.locator("a:has-text('Cambiar Contraseña'), button:has-text('Cambiar Contraseña'), a:has-text('Cambiar'), button:has-text('Contraseña')").first
+    btn.click()
     ev.paso("ventana cambiar contrasena")
     campos = page.locator(".modal.in input[type=password], .modal.show input[type=password]")
     expect(campos.first).to_be_visible()

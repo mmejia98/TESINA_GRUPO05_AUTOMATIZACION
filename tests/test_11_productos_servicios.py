@@ -218,5 +218,5 @@ def test_inventario_rechazado(sesion, ev, cp, producto, inicial, valor):
 
 
 def test_CP_167_inventario_cantidad_cero(sesion, ev):
-    pytest.skip("No ejecutable tal como esta redactado: la plataforma no maneja movimientos; 0 es una existencia valida "
-                "(requiere decision del equipo sobre el resultado esperado).")
+    pytest.skip("NO APLICA: la plataforma usa modelo de existencia absoluta (no movimientos); 0 es una existencia valida (sin stock). "
+                "Marcado como No aplica en la matriz del Ciclo 1 (corrida manual 30-31/10/2026).")

@@ -99,13 +99,18 @@ from lib.helpers_ronda2 import (filtrar_efectividad, filas_tabla_reporte, prepar
 
 def test_CP_136_efectividad_asignados_n_mas_1(page, ev):
     login(page, *C.CUENTA_1)
+    # Obtener el nombre del usuario actual dinámicamente
+    from lib.helpers import nombre_usuario_actual
+    nombre_vendedor = nombre_usuario_actual(page)
     preparar_prerrequisitos(page)
     eliminar_prospecto(page, "TST Prospecto 601")                 # precondición: no existe
     try:
         antes = filtrar_efectividad(page)
         ev.paso(f"reporte antes: asignados {antes['Asignados']} pendientes {antes['Pendientes']}")
-        txt = crear_prospecto(page, "TST Prospecto 601", "7123 4601")
+        # Crear prospecto asignado al usuario actual
+        txt = crear_prospecto(page, "TST Prospecto 601", "7123 4601", asignado=nombre_vendedor)
         assert "ingresado exitosamente" in txt, txt
+        page.wait_for_timeout(2000)
         despues = filtrar_efectividad(page)
         ev.paso(f"reporte despues: asignados {despues['Asignados']} pendientes {despues['Pendientes']}")
         assert despues["Asignados"] == antes["Asignados"] + 1, f"Asignados {antes['Asignados']} -> {despues['Asignados']}"

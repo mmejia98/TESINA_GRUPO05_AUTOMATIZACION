@@ -1,7 +1,7 @@
 """Script 10 - CRM: clientes (M-04). CP-119..CP-123, CP-125..CP-127, CP-138.
 Manual: CP-124 (venta sin producto)."""
 import re
-import pytest, allure
+import pytest
 from playwright.sync_api import expect
 from lib import config as C
 from lib.helpers import login
@@ -66,17 +66,13 @@ def completar_form_cliente(f, contacto, telefono, con_fecha=True, producto=None,
     if telefono:
         f.locator("input[name='telefono-in']").fill(telefono)
         f.locator("input[name='telefono-in']").blur()
+        cerrar_coincidencia(f)
     if con_fecha:
         elegir_hoy(f)
     if referencia:
         seleccionar_selectpicker(f, "#referencias_id", referencia)
     elegir_vendedor(f)
     if producto:
-        try:
-            f.locator("#chProductoSSi").check(timeout=5000)
-        except Exception:                      # radio con estilo personalizado: se pulsa su etiqueta o por JavaScript
-            f.evaluate("() => { const r = document.querySelector('#chProductoSSi'); r.checked = true; jQuery(r).trigger('click'); jQuery(r).trigger('change'); }")
-        pausa(f, 500)
         agregar_producto_a_form(f, producto, cantidad, precio)
 
 
@@ -121,16 +117,10 @@ def test_CP_119_alta_con_producto(base, ev):
     page = base
     f = abrir_form_cliente(page)
     completar_form_cliente(f, "TST Cliente 201", "7123 4201", producto=SERV, cantidad="1", precio="100")
-    ruta_captura = ev.carpeta / "01_formulario.png"
-    f.screenshot(path=str(ruta_captura))
-    with open(ruta_captura, "rb") as f:
-        allure.attach(f.read(), name=f"Captura 01_formulario", attachment_type=allure.attachment_type.PNG)
+    f.screenshot(path=str(ev.carpeta / "01_formulario.png"))
     f.locator("#btnAgregar").click()
     txt = esperar_notificacion(f, "exitosamente")
-    ruta_captura = ev.carpeta / "02_notificacion.png"
-    f.screenshot(path=str(ruta_captura))
-    with open(ruta_captura, "rb") as f:
-        allure.attach(f.read(), name=f"Captura 02_notificacion", attachment_type=allure.attachment_type.PNG)
+    f.screenshot(path=str(ev.carpeta / "02_notificacion.png"))
     pausa(f, 3500)
     if not f.is_closed():
         f.close()
@@ -139,10 +129,7 @@ def test_CP_119_alta_con_producto(base, ev):
     assert filas.count() == 1
     ficha = _ficha(page, filas)
     cuerpo = _historial_compras(ficha)
-    ruta_captura = ev.carpeta / "03_historial-de-compras.png"
-    ficha.screenshot(path=str(ruta_captura))
-    with open(ruta_captura, "rb") as f:
-        allure.attach(f.read(), name=f"Captura 03_historial-de-compras", attachment_type=allure.attachment_type.PNG)
+    ficha.screenshot(path=str(ev.carpeta / "03_historial-de-compras.png"))
     assert "TST Servicio 001" in cuerpo
     ficha.close()
 
@@ -153,10 +140,7 @@ def test_CP_120_sin_nombre(base, ev):
     completar_form_cliente(f, "", "7123 4202")
     f.locator("#btnAgregar").click()
     pausa(f, 2000)
-    ruta_captura = ev.carpeta / "01_validacion.png"
-    f.screenshot(path=str(ruta_captura))
-    with open(ruta_captura, "rb") as f:
-        allure.attach(f.read(), name=f"Captura 01_validacion", attachment_type=allure.attachment_type.PNG)
+    f.screenshot(path=str(ev.carpeta / "01_validacion.png"))
     msg = f.locator("#errcontacto").inner_text().strip()
     textos = pnotify_textos(f)
     f.close()
@@ -170,10 +154,7 @@ def test_CP_121_sin_cliente_desde(base, ev):
     completar_form_cliente(f, "TST Cliente 203", "7123 4203", con_fecha=False)
     f.locator("#btnAgregar").click()
     pausa(f, 2000)
-    ruta_captura = ev.carpeta / "01_validacion.png"
-    f.screenshot(path=str(ruta_captura))
-    with open(ruta_captura, "rb") as f:
-        allure.attach(f.read(), name=f"Captura 01_validacion", attachment_type=allure.attachment_type.PNG)
+    f.screenshot(path=str(ev.carpeta / "01_validacion.png"))
     msg = f.locator("#errfecha_creacion").inner_text().strip()
     f.close()
     assert msg == "Este campo es obligatorio.", f"Mensaje: {msg!r}"
@@ -182,21 +163,20 @@ def test_CP_121_sin_cliente_desde(base, ev):
 
 def test_CP_122_telefono_repetido(base, ev):
     page = base
-    asegurar_cliente(page, "TST Cliente 204", "7123 4204")
+    asegurar_cliente(page, "TST Cliente 204", "7123 4204", producto=SERV, cantidad="1", precio="100")
     f = abrir_form_cliente(page)
     f.locator("input[name='contacto']").fill("TST Cliente 204B")
     f.locator("input[name='telefono-in']").fill("7123 4204")
     f.locator("input[name='telefono-in']").press("Tab")
+    pausa(f, 2000)
     dlg = f.locator(".bootstrap-dialog:visible")
     expect(dlg).to_contain_text("Coincidencia de Datos", timeout=15000)
-    ruta_captura = ev.carpeta / "01_coincidencia-de-datos.png"
-    f.screenshot(path=str(ruta_captura))
-    with open(ruta_captura, "rb") as f:
-        allure.attach(f.read(), name=f"Captura 01_coincidencia-de-datos", attachment_type=allure.attachment_type.PNG)
+    f.screenshot(path=str(ev.carpeta / "01_coincidencia-de-datos.png"))
     dlg.get_by_role("button", name=re.compile("Eliminar Mensaje", re.I)).click()
     elegir_hoy(f)
     seleccionar_selectpicker(f, "#referencias_id", REF)
     elegir_vendedor(f)
+    agregar_producto_a_form(f, SERV, "1", "100")
     f.locator("#btnAgregar").click()
     esperar_notificacion(f, "exitosamente")
     pausa(f, 3500)
@@ -209,7 +189,7 @@ def test_CP_122_telefono_repetido(base, ev):
 
 def test_CP_123_editar_cliente(base, ev):
     page = base
-    asegurar_cliente(page, "TST Cliente 205", "7123 4205")
+    asegurar_cliente(page, "TST Cliente 205", "7123 4205", producto=SERV, cantidad="1", precio="100")
     filas = _filas_cliente(page, "TST Cliente 205")
     with page.context.expect_page() as nueva:
         filas.first.locator("a[data-original-title='Editar información']").click()
@@ -229,7 +209,10 @@ def test_CP_123_editar_cliente(base, ev):
 
 def _agregar_venta(page, filas, producto, cantidad, precio):
     with page.context.expect_page() as nueva:
-        filas.first.locator("a[data-original-title='Agregar Venta Nueva']").click()
+        btn = filas.first.locator("a[data-original-title='Agregar Venta Nueva']")
+        btn.scroll_into_view_if_needed()
+        page.wait_for_timeout(500)
+        btn.click()
     v = nueva.value
     v.wait_for_load_state("load")
     v.wait_for_selector("#frmAgregar", timeout=20000)
@@ -240,26 +223,20 @@ def _agregar_venta(page, filas, producto, cantidad, precio):
 
 def test_CP_125_venta_dos_unidades(base, ev):
     page = base
-    asegurar_cliente(page, "TST Cliente 208", "7123 4208")
+    asegurar_cliente(page, "TST Cliente 208", "7123 4208", producto=SERV, cantidad="1", precio="100")
     filas = _filas_cliente(page, "TST Cliente 208")
     v = _agregar_venta(page, filas, SERV, "2", "100")
-    assert v.locator("input.nmTT").input_value().replace(",", "").startswith("200")
-    ruta_captura = ev.carpeta / "01_venta.png"
-    v.screenshot(path=str(ruta_captura))
-    with open(ruta_captura, "rb") as f:
-        allure.attach(f.read(), name=f"Captura 01_venta", attachment_type=allure.attachment_type.PNG)
+    assert v.locator("input.nmTT").input_value().strip().replace(",", "").startswith("200")
+    v.screenshot(path=str(ev.carpeta / "01_venta.png"))
     v.locator("#btnAgregar").click()
     txt = esperar_notificacion(v, "Venta agregada")
-    v.wait_for_timeout(3500)
+    pausa(v, 3500)
     if not v.is_closed():
         v.close()
     assert "Venta agregada exitosamente!" in txt, txt
     ficha = _ficha(page, _filas_cliente(page, "TST Cliente 208"))
     cuerpo = _historial_compras(ficha)
-    ruta_captura = ev.carpeta / "02_historial.png"
-    ficha.screenshot(path=str(ruta_captura))
-    with open(ruta_captura, "rb") as f:
-        allure.attach(f.read(), name=f"Captura 02_historial", attachment_type=allure.attachment_type.PNG)
+    ficha.screenshot(path=str(ev.carpeta / "02_historial.png"))
     ficha.close()
     assert "TST Servicio 001" in cuerpo and "200" in cuerpo
 
@@ -280,16 +257,22 @@ def test_CP_126_eliminar_con_compras(base, ev):
     txt = esperar_notificacion(page, "eliminado")
     ev.paso("notificacion")
     assert "Cliente eliminado exitosamente." in txt, txt
-    page.wait_for_timeout(1500)
+    page.wait_for_timeout(2000)
     assert _filas_cliente(page, "TST Cliente 209").count() == 0
+    # Recargar para asegurar que la búsqueda global esté actualizada
+    page.reload()
+    page.wait_for_load_state("load")
+    page.wait_for_timeout(1000)
     buscar_global_cliente(page, "TST Cliente 209")
     ev.paso("busqueda global")
-    assert "TST Cliente 209" not in page.locator(".bootstrap-dialog:visible").inner_text()
+    # Verificar solo en los resultados de la tabla, no en el título del diálogo
+    tabla = page.locator(".bootstrap-dialog:visible table tbody tr:not(:has(td.dataTables_empty))")
+    assert tabla.count() == 0, f"El cliente eliminado aparece en los resultados de búsqueda global"
 
 
 def test_CP_127_eliminar_sin_compras(base, ev):
     page = base
-    asegurar_cliente(page, "TST Cliente 210", "7123 4210")
+    asegurar_cliente(page, "TST Cliente 210", "7123 4210", producto=SERV, cantidad="1", precio="100")
     _eliminar_cliente(page, _filas_cliente(page, "TST Cliente 210"))
     txt = esperar_notificacion(page, "no se pudo eliminar|eliminado")
     ev.paso("notificacion")

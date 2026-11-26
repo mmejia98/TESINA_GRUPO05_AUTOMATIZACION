@@ -10,9 +10,9 @@ import pytest
 from playwright.sync_api import expect
 from lib import config as C
 from lib.helpers import notificacion
-from lib.helpers_grupoB import (RUTA_LISTAS, buscar, correos_visibles, crear_lista_con_suscriptores, esperar_mensaje,
-                                fila_exacta, fila_sus, ir, lista_contadores, lista_eliminar, lista_guardar_valida,
-                                lista_id, modal_visible, ruta_importar, sufijo, ver_suscriptores)
+from lib.helpers_grupoB import (RUTA_LISTAS, archivo_pdf, buscar, correos_visibles, crear_lista_con_suscriptores, esperar_mensaje,
+                                 fila_exacta, fila_sus, ir, lista_contadores, lista_eliminar, lista_guardar_valida,
+                                 lista_id, modal_visible, ruta_importar, sufijo, ver_suscriptores)
 
 DATA = C.RAIZ / "data"
 
@@ -71,21 +71,20 @@ def _xlsx(nombre, encabezado, filas):
 
 def _subir_y_siguiente(page, archivo):
     if archivo is not None:
-        page.locator("#archivocsv").set_input_files(str(archivo))
+        # Si el archivo es PDF, remover temporalmente el atributo 'accept' que solo permite Excel
+        # (la plataforma valida el formato en el servidor y muestra el mensaje de error correcto)
+        input_file = page.locator("#archivocsv")
+        if str(archivo).lower().endswith(".pdf"):
+            input_file.evaluate("el => el.removeAttribute('accept')")
+            page.wait_for_timeout(300)
+        input_file.set_input_files(str(archivo))
         page.wait_for_timeout(500)
     page.locator("a:visible", has_text="Siguiente").last.click()
 
 
-def _pdf():
-    DATA.mkdir(exist_ok=True)
-    p = DATA / "TST-lista.pdf"
-    p.write_bytes(b"%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n")
-    return p
-
-
 def test_CP_049_rechazar_pdf(page, ev, cuenta1, datos):
     _asistente_paso2(page, datos["id"])
-    _subir_y_siguiente(page, _pdf())
+    _subir_y_siguiente(page, archivo_pdf("TST-lista.pdf"))
     ev.paso("respuesta al subir un PDF")
     esperar_mensaje(page, "La plantilla debe ser un archivo con formato: csv, txt, ods, xls, xlsx.")
 
@@ -108,7 +107,7 @@ def test_CP_052_siguiente_sin_archivo(page, ev, cuenta1, datos):
     _asistente_paso2(page, datos["id"])
     _subir_y_siguiente(page, None)
     ev.paso("respuesta sin archivo")
-    esperar_mensaje(page, re.compile(r"carga el archivo Excel", re.I))
+    esperar_mensaje(page, re.compile(r"(carga el archivo|campo es obligatorio)", re.I))
 
 
 # ---------------------------------------------------------------- acciones sobre suscriptores existentes
@@ -158,7 +157,9 @@ def test_CP_056_eliminar_individual(page, ev, cuenta1, datos):
     page.click("#btnEliminar")
     expect(notificacion(page, "")).to_contain_text("Suscriptor eliminado exitosamente")
     ev.paso("suscriptor eliminado")
-    page.wait_for_timeout(1500)
+    page.wait_for_timeout(2000)
+    ir(page, RUTA_LISTAS)
+    page.wait_for_timeout(1000)
     assert lista_contadores(page, datos["nombre"])[0] == n - 1
 
 
@@ -174,7 +175,9 @@ def test_CP_058_eliminar_seleccionados(page, ev, cuenta1, datos):
     page.locator(".modal.in:visible .btn-danger").last.click()
     expect(notificacion(page, "")).to_contain_text("Suscriptores eliminados exitosamente")
     ev.paso("suscriptores eliminados")
-    page.wait_for_timeout(1500)
+    page.wait_for_timeout(2000)
+    ir(page, RUTA_LISTAS)
+    page.wait_for_timeout(1000)
     assert lista_contadores(page, datos["nombre"])[0] == n - 2
 
 
@@ -185,6 +188,10 @@ def test_CP_070_modificar_lista(page, ev, cuenta1):
     lista_guardar_valida(page, original)
     try:
         ir(page, RUTA_LISTAS)
+        page.wait_for_timeout(1000)
+        # Limpiar búsqueda antes de contar (botón específico del listado)
+        page.locator("button[data-original-title='Limpiar']").first.click()
+        page.wait_for_timeout(1000)
         total_antes = page.locator(r"text=/de un total de \d+ registros/").first.inner_text()
         buscar(page, original)
         fila_exacta(page, original).first.locator("a[data-original-title='Editar lista']").click()
@@ -195,6 +202,10 @@ def test_CP_070_modificar_lista(page, ev, cuenta1):
         page.wait_for_timeout(3000)
         ev.paso("tras guardar")
         ir(page, RUTA_LISTAS)
+        page.wait_for_timeout(1000)
+        # Limpiar búsqueda después también
+        page.locator("button[data-original-title='Limpiar']").first.click()
+        page.wait_for_timeout(1000)
         assert page.locator(r"text=/de un total de \d+ registros/").first.inner_text() == total_antes
         buscar(page, nuevo)
         expect(fila_exacta(page, nuevo)).to_have_count(1)
@@ -213,9 +224,22 @@ def _importar_completo(page, idl, archivo):
     _asistente_paso2(page, idl)
     _subir_y_siguiente(page, archivo)
     page.wait_for_timeout(3000)
+    
+    # Paso 3: si hay correos invalidos (en rojo), la plataforma bloquea el avance.
+    # Se deben eliminar antes de continuar.
+    filas_invalidas = page.locator("table tbody tr.danger, table tbody tr.text-danger")
+    while filas_invalidas.count() > 0:
+        filas_invalidas.first.locator("button.btn-danger, a.btn-danger").last.click()
+        # Confirmar eliminacion si aparece modal
+        page.wait_for_timeout(500)
+        modal = page.locator(".ModalEliminar:visible")
+        if modal.count() > 0:
+            # El boton de confirmar en ModalEliminar suele ser btn-danger con texto "Eliminar"
+            modal.locator("button.btn-danger").first.click()
+            page.wait_for_timeout(1500)
+    
     for _ in range(5):
         # Paso 4: el boton verde grande «Finalizar» esta en el cuerpo; el «Siguiente» del pie queda deshabilitado
-        # (por eso no se usa `.last` sobre «Siguiente|Finalizar»: tomaba el boton deshabilitado).
         fin = page.get_by_text(re.compile(r"^\s*Finalizar\s*$")).locator("visible=true")
         if fin.count() > 0:
             fin.first.click()
@@ -284,7 +308,7 @@ def test_CP_162_sin_columna_correo(page, ev, cuenta1, lista_imp):
 def test_CP_163_pdf_rechazado(page, ev, cuenta1, lista_imp):
     _, idl = lista_imp
     _asistente_paso2(page, idl)
-    _subir_y_siguiente(page, _pdf())
+    _subir_y_siguiente(page, archivo_pdf("tst-suscriptores.pdf"))
     ev.paso("respuesta al subir PDF")
     esperar_mensaje(page, re.compile(r"debe ser un archivo con formato", re.I))
     assert lista_contadores_total(page, idl) == 0

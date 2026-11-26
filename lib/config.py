@@ -25,6 +25,7 @@ SITIO_WEB = (cfg("USUARIO_SITIO_WEB", ""), cfg("CLAVE_SITIO_WEB", ""))
 CRM_1 = cfg("USUARIO_CRM_RESTRINGIDO_1", "")
 CRM_2 = cfg("USUARIO_CRM_RESTRINGIDO_2", "")
 CLAVE_CRM = cfg("CLAVE_CRM_RESTRINGIDO", "")
+CORREO_PERFIL_ENVIO = cfg("CORREO_PERFIL_ENVIO", "")
 
 # Carpetas de salida (se ignoran en Git; se archivan por ciclo)
 EVIDENCIAS = PROYECTO / "evidencias" / f"ciclo{CICLO}"

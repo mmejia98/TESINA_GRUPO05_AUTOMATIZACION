@@ -1,5 +1,5 @@
 """Utilidades compartidas: evidencia secuencial, inicio de sesion, notificaciones PNotify."""
-import re, allure
+import re
 from pathlib import Path
 
 from playwright.sync_api import Page, expect
@@ -20,10 +20,8 @@ class Evidencia:
     def paso(self, descripcion: str, final: bool = False):
         self.n += 1
         limpio = re.sub(r"[^a-zA-Z0-9]+", "-", descripcion).strip("-").lower()[:50]
-        ruta_captura = self.carpeta / f"{self.n:02d}_{limpio}.jpg"
-        self.page.screenshot(path=str(ruta_captura), type="jpeg", quality=60)
-        with open(ruta_captura, "rb") as f:
-            allure.attach(f.read(), name=f"Captura {self.n:02d} - {limpio}", attachment_type=allure.attachment_type.JPG)
+        self.page.screenshot(path=str(self.carpeta / f"{self.n:02d}_{limpio}.jpg"), type="jpeg", quality=60)
+
 
 def login(page: Page, usuario: str, clave: str, esperar_interna: bool = True):
     """Inicia sesion por la pantalla /Acceso exactamente como lo hace una persona."""
@@ -45,10 +43,31 @@ def notificacion(page: Page, titulo: str | None = None):
 
 
 def abrir_menu_usuario(page: Page):
-    """Pulsa la foto de perfil (esquina superior derecha) para desplegar Perfil / Cerrar Sesion."""
+    """Pulsa la foto de perfil (esquina superior derecha) para desplegar Perfil / Cerrar Sesion.
+    Cierra primero cualquier popover abierto (ej. popover de ayuda) que pueda interceptar el clic."""
+    # Cerrar popovers webui-popover si están abiertos
+    popover = page.locator(".webui-popover:visible")
+    if popover.count() > 0:
+        popover.first.locator(".close").click()
+        page.wait_for_timeout(300)
     page.locator("a:has(+ .user-tools)").first.click()
 
 
 def cerrar_sesion(page: Page):
     abrir_menu_usuario(page)
     page.locator(".user-tools a[href*='CerrarSesion']:visible, a[href*='CerrarSesion']:visible").first.click()
+
+
+def nombre_usuario_actual(page: Page) -> str:
+    """Obtiene el nombre completo del usuario actual desde la página de perfil."""
+    from lib.helpers_grupoA import id_perfil
+    pid = id_perfil(page)
+    page.goto(f"{C.URL}/SistemaWeb/Perfil/{pid}")
+    page.wait_for_load_state("load")
+    page.wait_for_timeout(1500)
+    # El nombre completo está en el campo nombre_completo
+    nombre = page.locator("input[name=nombre_completo]").first.input_value()
+    if not nombre:
+        # Fallback: usar el nombre de usuario
+        nombre = page.locator("input[name=username]").first.input_value()
+    return nombre

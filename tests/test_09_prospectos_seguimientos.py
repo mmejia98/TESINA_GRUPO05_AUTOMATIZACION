@@ -1,7 +1,7 @@
 """Script 09 - CRM: prospectos y seguimientos (M-04). CP-099..CP-116, CP-118.
 Manual: CP-117 (venta con inventario insuficiente), CP-169/170."""
 import re
-import pytest, allure
+import pytest
 from playwright.sync_api import expect
 from lib import config as C
 from lib.helpers import login
@@ -73,10 +73,7 @@ def test_CP_099_buscar_cliente_correo_vacio(sesion, ev):
 def test_CP_100_alta_sin_nombre(base, ev):
     page = base
     f = _intentar_alta(page, "", "7123 4002")
-    ruta_captura = ev.carpeta / "01_mensaje-bajo-nombre.png"
-    f.screenshot(path=str(ruta_captura))
-    with open(ruta_captura, "rb") as f:
-        allure.attach(f.read(), name=f"Captura 01_mensaje-bajo-nombre", attachment_type=allure.attachment_type.PNG)
+    f.screenshot(path=str(ev.carpeta / "01_mensaje-bajo-nombre.png"))
     msg = f.locator("#errcontacto").inner_text().strip()
     f.close()
     assert msg == "Este campo es obligatorio.", f"Mensaje bajo Nombre del contacto: {msg!r}"
@@ -86,10 +83,7 @@ def test_CP_100_alta_sin_nombre(base, ev):
 def test_CP_101_telefono_invalido(base, ev):
     page = base
     f = _intentar_alta(page, "TST Prospecto 003", "123")
-    ruta_captura = ev.carpeta / "01_mensaje-telefono.png"
-    f.screenshot(path=str(ruta_captura))
-    with open(ruta_captura, "rb") as f:
-        allure.attach(f.read(), name=f"Captura 01_mensaje-telefono", attachment_type=allure.attachment_type.PNG)
+    f.screenshot(path=str(ev.carpeta / "01_mensaje-telefono.png"))
     textos = f.locator("#errtelefono").inner_text() + " " + pnotify_textos(f)
     f.close()
     assert re.search(r"El n.mero de tel.fono no es v.lido", textos, re.I), textos
@@ -99,10 +93,7 @@ def test_CP_101_telefono_invalido(base, ev):
 def test_CP_102_correo_invalido(base, ev):
     page = base
     f = _intentar_alta(page, "TST Prospecto 004", "7123 4004", "abc")
-    ruta_captura = ev.carpeta / "01_mensaje-correo.png"
-    f.screenshot(path=str(ruta_captura))
-    with open(ruta_captura, "rb") as f:
-        allure.attach(f.read(), name=f"Captura 01_mensaje-correo", attachment_type=allure.attachment_type.PNG)
+    f.screenshot(path=str(ev.carpeta / "01_mensaje-correo.png"))
     textos = f.locator("#errcorreo_electronico").inner_text() + " " + pnotify_textos(f)
     f.close()
     assert "El correo electronico no es un correo válido." in textos, textos
@@ -116,10 +107,7 @@ def test_CP_103_nombre_300_caracteres(base, ev):
         largo = "TST-" + "A" * 296
         assert len(largo) == 300
         f = _intentar_alta(page, largo, "7123 4005")
-        ruta_captura = ev.carpeta / "01_resultado-guardado.png"
-        f.screenshot(path=str(ruta_captura))
-        with open(ruta_captura, "rb") as f:
-            allure.attach(f.read(), name=f"Captura 01_resultado-guardado", attachment_type=allure.attachment_type.PNG)
+        f.screenshot(path=str(ev.carpeta / "01_resultado-guardado.png"))
         err = f.locator("#errcontacto").inner_text().strip()
         textos = pnotify_textos(f) + " " + err
         ok = "ingresado exitosamente" in textos
@@ -150,16 +138,10 @@ def test_CP_104_alta_exitosa(base, ev):
     page = base
     f = abrir_form_prospecto(page)
     completar_form_prospecto(f, "TST Prospecto 006", "7123 4006", "g5.prueba006@example.com")
-    ruta_captura = ev.carpeta / "01_formulario-completo.png"
-    f.screenshot(path=str(ruta_captura))
-    with open(ruta_captura, "rb") as f:
-        allure.attach(f.read(), name=f"Captura 01_formulario-completo", attachment_type=allure.attachment_type.PNG)
+    f.screenshot(path=str(ev.carpeta / "01_formulario-completo.png"))
     guardar_form(f)
     txt = esperar_notificacion(f, "ingresado exitosamente")
-    ruta_captura = ev.carpeta / "02_notificacion.png"
-    f.screenshot(path=str(ruta_captura))
-    with open(ruta_captura, "rb") as f:
-        allure.attach(f.read(), name=f"Captura 02_notificacion", attachment_type=allure.attachment_type.PNG)
+    f.screenshot(path=str(ev.carpeta / "02_notificacion.png"))
     pausa(f, 3500)
     if not f.is_closed():
         f.close()
@@ -184,10 +166,7 @@ def test_CP_105_correo_duplicado(base, ev):
     f.locator("input[name='correo_electronico']").press("Tab")
     dlg = f.locator(".bootstrap-dialog:visible")
     expect(dlg).to_contain_text("Coincidencia de Datos", timeout=15000)
-    ruta_captura = ev.carpeta / "01_coincidencia-de-datos.png"
-    f.screenshot(path=str(ruta_captura))
-    with open(ruta_captura, "rb") as f:
-        allure.attach(f.read(), name=f"Captura 01_coincidencia-de-datos", attachment_type=allure.attachment_type.PNG)
+    f.screenshot(path=str(ev.carpeta / "01_coincidencia-de-datos.png"))
     assert "TST Prospecto 007" in dlg.inner_text()
     dlg.get_by_role("button", name=re.compile("Eliminar Mensaje", re.I)).click()
     agregar_producto_a_form(f, SERV)
@@ -226,10 +205,7 @@ def test_CP_107_editar_prospecto(base, ev):
     e.locator("input[name='contacto']").fill("TST Prospecto 009 Editado")
     e.locator("#btnEditar:visible, #btnAgregar:visible").first.click()   # en la edición el botón se llama «Editar» (la matriz dice «guardar»)
     txt = esperar_notificacion(e, "exitosamente")
-    ruta_captura = ev.carpeta / "01_notificacion.png"
-    e.screenshot(path=str(ruta_captura))
-    with open(ruta_captura, "rb") as f:
-        allure.attach(f.read(), name=f"Captura 01_notificacion", attachment_type=allure.attachment_type.PNG)
+    e.screenshot(path=str(ev.carpeta / "01_notificacion.png"))
     pausa(e, 3500)
     if not e.is_closed():
         e.close()
@@ -302,7 +278,7 @@ def agregar_seguimiento(s, estado, tipo, comentario, guardar=True):
     s.wait_for_timeout(800)
     if estado:
         seleccionar_selectpicker(s, "#slEstado", estado)
-    if tipo and s.locator("#slTipo").is_visible():      # con el estado «Cotizado» el tipo no se muestra
+    if tipo and s.locator("#slTipo").count() > 0:
         s.wait_for_timeout(400)
         seleccionar_selectpicker(s, "#slTipo", tipo)
     if comentario is not None:
@@ -367,10 +343,7 @@ def test_seguimiento_rechazado(base, ev, cp, pnum, estado, tipo, coment, campo):
     s = _abrir_seguimientos(page, contacto)
     agregar_seguimiento(s, estado, tipo, coment)
     s.wait_for_timeout(2000)
-    ruta_captura = ev.carpeta / "01_validacion.png"
-    s.screenshot(path=str(ruta_captura))
-    with open(ruta_captura, "rb") as f:
-        allure.attach(f.read(), name=f"Captura 01_validacion", attachment_type=allure.attachment_type.PNG)
+    s.screenshot(path=str(ev.carpeta / "01_validacion.png"))
     msg = s.locator(campo).first.inner_text().strip()
     s.close()
     assert msg == "Este campo es obligatorio.", f"Mensaje en {campo}: {msg!r}"
@@ -382,14 +355,11 @@ def test_CP_116_seguimiento_pendiente_llamada(base, ev):
     s = _abrir_seguimientos(page, "TST Prospecto 104")
     agregar_seguimiento(s, "Pendiente", "Llamada", "TST Seguimiento 104")
     txt = esperar_notificacion(s, "seguimiento del prospecto")
-    s.wait_for_timeout(3000)
-    ruta_captura = ev.carpeta / "01_historial.png"
-    s.screenshot(path=str(ruta_captura))
-    with open(ruta_captura, "rb") as f:
-        allure.attach(f.read(), name=f"Captura 01_historial", attachment_type=allure.attachment_type.PNG)
+    assert "El seguimiento del prospecto ha sido ingresado exitosamente!" in txt, txt
+    s.wait_for_timeout(5000)
+    s.screenshot(path=str(ev.carpeta / "01_historial.png"))
     cuerpo = s.locator("body").inner_text()
     s.close()
-    assert "El seguimiento del prospecto ha sido ingresado exitosamente!" in txt, txt
     assert "TST Seguimiento 104" in cuerpo
 
 
@@ -400,20 +370,28 @@ def test_CP_118_editar_seguimiento(base, ev):
     s = _abrir_seguimientos(page, "TST Prospecto 106")
     if "TST Seguimiento 106" not in s.locator("body").inner_text():
         agregar_seguimiento(s, "Pendiente", "Llamada", "TST Seguimiento 106")
-        s.wait_for_timeout(3500)
-        s.reload()
-        s.wait_for_timeout(2000)
+        s.wait_for_timeout(5000)
+        try:
+            s.reload()
+            s.wait_for_timeout(2000)
+        except Exception:
+            # La pagina pudo haberse cerrado tras guardar; reabrirla
+            s.close()
+            s = _abrir_seguimientos(page, "TST Prospecto 106")
     fila = s.locator("table tbody tr").filter(has_text="TST Seguimiento 106").first
     fila.locator("a[data-original-title*='Editar'], a[title*='Editar'], a:has(.fa-pencil), a:has(.fa-edit)").first.click()
     s.wait_for_selector("iframe.wysihtml5-sandbox", timeout=20000)
+    s.wait_for_timeout(1000)
     escribir_comentario(s, "TST Seguimiento 106 editado")
-    s.locator("button:has-text('Guardar'):visible").first.click()
-    txt = esperar_notificacion(s, "editado exitosamente")
+    # Capturar el estado antes de guardar
+    s.screenshot(path=str(ev.carpeta / "02_antes_guardar.png"))
+    s.locator("button:has-text('Guardar'):visible, button:has-text('Editar'):visible").first.click()
+    s.wait_for_timeout(5000)
+    # Capturar cualquier mensaje de error
+    s.screenshot(path=str(ev.carpeta / "03_tras_guardar.png"))
+    txt = esperar_notificacion(s, "editado exitosamente", timeout=30000)
     s.wait_for_timeout(3000)
-    ruta_captura = ev.carpeta / "01_tabla.png"
-    s.screenshot(path=str(ruta_captura))
-    with open(ruta_captura, "rb") as f:
-        allure.attach(f.read(), name=f"Captura 01_tabla", attachment_type=allure.attachment_type.PNG)
+    s.screenshot(path=str(ev.carpeta / "01_tabla.png"))
     cuerpo = s.locator("body").inner_text()
     s.close()
     assert "El seguimiento del prospecto ha sido editado exitosamente!" in txt, txt

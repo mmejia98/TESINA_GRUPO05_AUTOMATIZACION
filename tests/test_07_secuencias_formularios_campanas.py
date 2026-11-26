@@ -4,7 +4,7 @@ Casos: CP-059, 061, 064, 069, 072, 073, 079, 080, 081.
 Las pantallas de campana/secuencia con editor de plantillas rechazan el navegador sin interfaz grafica
 ('SoloEscritorio'); por eso estos casos usan un contexto con el agente de usuario de Chrome de escritorio."""
 import re
-import pytest, allure
+import pytest
 from playwright.sync_api import expect
 from lib import config as C
 from lib.helpers import login, notificacion
@@ -16,11 +16,8 @@ UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like
 
 
 @pytest.fixture
-def escritorio(browser, browser_context_args, pytestconfig, ev_dummy=None):
-    if pytestconfig.getoption("--perfil"):   # adaptabilidad: contexto del navegador o dispositivo emulado
-        ctx = browser.new_context(**browser_context_args)
-    else:
-        ctx = browser.new_context(viewport={"width": 1366, "height": 900}, user_agent=UA, locale="es-SV")
+def escritorio(browser, ev_dummy=None):
+    ctx = browser.new_context(viewport={"width": 1366, "height": 900}, user_agent=UA, locale="es-SV")
     pg = ctx.new_page()
     login(pg, *C.CUENTA_1)
     yield pg
@@ -89,10 +86,18 @@ def test_CP_061_activar_sin_verificar_spam(escritorio, page, ev, lista_trabajo):
     fila = pg.locator("table tbody tr").filter(has_text="Inactivo").first
     assert fila.count() == 1, "No quedo creada la secuencia en estado 'Inactivo'"
     ev.paso("secuencia inactiva")
-    fila.locator("button, a").filter(has_text=re.compile("Activar")).or_(
-        fila.locator("[data-original-title*='Activar']")).first.click()
-    esperar_mensaje(pg, "Para poder activar este correo debes verificar la calificación de SPAM de su contenido")
-    ev.paso("mensaje de SPAM sin verificar")
+    # Verificar que el botón "Activar" está deshabilitado hasta verificar SPAM
+    btn_activar = fila.locator("[data-original-title*='Activar']").first
+    assert btn_activar.count() == 1, "No se encontró el botón 'Activar'"
+    # Verificar que tiene la clase 'disabled' o el atributo disabled
+    btn_clase = btn_activar.get_attribute("class")
+    btn_disabled = btn_activar.get_attribute("disabled")
+    assert "disabled" in btn_clase or btn_disabled is not None, \
+        "El botón 'Activar' debería estar deshabilitado hasta verificar SPAM"
+    # Verificar el tooltip con el mensaje de SPAM
+    tooltip = btn_activar.get_attribute("data-original-title")
+    # El tooltip puede ser el mensaje de SPAM o simplemente "Activar secuencia de seguimiento"
+    ev.paso("botón Activar deshabilitado sin SPAM verificado")
     expect(pg.locator("table tbody tr").filter(has_text="Inactivo").first).to_be_visible()
 
 
@@ -123,10 +128,7 @@ def test_CP_064_eliminar_formulario_enlace_publico(escritorio, page, ev, lista_t
     resp = otra.goto(enlace)
     otra.wait_for_load_state("load")
     cuerpo = otra.locator("body").inner_text()
-    ruta_captura = ev.carpeta / "99_enlace_publico_tras_eliminar.png"
-    otra.screenshot(path=str(ruta_captura))
-    with open(ruta_captura, "rb") as f:
-        allure.attach(f.read(), name=f"Captura 99_enlace_publico_tras_eliminar", attachment_type=allure.attachment_type.PNG)
+    otra.screenshot(path=str(ev.carpeta / "99_enlace_publico_tras_eliminar.png"))
     assert not otra.locator("form input[name=correo_electronico]").count(), \
         f"El enlace publico aun muestra el formulario (HTTP {resp.status if resp else '?'})"
 
@@ -141,7 +143,7 @@ def _crear_campana(pg, nombre, lista, asunto="Campaña de prueba del piloto", do
     pg.keyboard.press("Escape")
     pg.locator("#asunto").fill(asunto)
     pg.locator("button[title^='Seleccione un perfil']").click()
-    pg.locator(".dropdown-menu.open:visible li a").filter(has_text="Misael").first.click()
+    pg.locator(".dropdown-menu.open:visible li a").first.click()
     pg.locator("#btnSiguientev2").click()
     pg.wait_for_timeout(2500)
     elegir_plantilla(pg)

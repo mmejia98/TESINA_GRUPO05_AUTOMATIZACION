@@ -74,7 +74,7 @@ def test_CP_027_correo_remitente_solo_lectura(page, ev, cuenta1):
 
 def test_CP_028_no_eliminar_perfil_asociado(page, ev, cuenta1):
     ir(page, RUTA_PERFILES)
-    fila = page.locator("table tbody tr").filter(has_text=PERFIL)
+    fila = page.locator("table tbody tr").filter(has_text=PERFIL).first
     boton = fila.locator("button.btn-danger, a.btn-danger").first
     tip = boton.get_attribute("data-original-title") or boton.get_attribute("title") or ""
     assert "No puedes eliminar este perfil" in tip, f"Tooltip inesperado: {tip!r}"

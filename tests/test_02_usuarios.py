@@ -1,6 +1,6 @@
 """Script 02 - Usuarios, roles y permisos (M-01). Casos: CP-008..CP-015."""
 import re
-import pytest, allure
+import pytest
 from playwright.sync_api import expect
 from lib import config as C
 from lib.helpers import login, notificacion, cerrar_sesion
@@ -101,10 +101,7 @@ def test_CP_011_usuario_desactivado_no_ingresa(usuario001, ev, browser):
         p2.get_by_placeholder("Contraseña").fill(CLAVE_U1)
         p2.get_by_role("button", name=re.compile("INGRESAR", re.I)).click()
         p2.wait_for_timeout(5000)
-        ruta_captura = ev.carpeta / "99_usuario_desactivado.png"
-        p2.screenshot(path=str(ruta_captura))
-        with open(ruta_captura, "rb") as f:
-            allure.attach(f.read(), name=f"Captura 99_usuario_desactivado", attachment_type=allure.attachment_type.PNG)
+        p2.screenshot(path=str(ev.carpeta / "99_usuario_desactivado.png"))
         assert "/Acceso" in p2.url, f"El usuario desactivado inicio sesion (URL final: {p2.url})"
         expect(notificacion(p2, "Error")).to_contain_text(re.compile("cancelada|suspendida"))
     finally:
@@ -148,10 +145,7 @@ def test_CP_012_menu_solo_gestion_prospectos(dueno, ev, browser):
         ev.paso("cargo Otro en el listado")
         ctx, p2 = _sesion_usuario(browser, C.CRM_1, C.CLAVE_CRM)
         assert "GestionClientes/Prospectos" in p2.url, f"Inicio inesperado: {p2.url}"
-        ruta_captura = ev.carpeta / "50_menu_usuario_restringido.png"
-        p2.screenshot(path=str(ruta_captura))
-        with open(ruta_captura, "rb") as f:
-            allure.attach(f.read(), name=f"Captura 50_menu_usuario_restringido", attachment_type=allure.attachment_type.PNG)
+        p2.screenshot(path=str(ev.carpeta / "50_menu_usuario_restringido.png"))
         op = _opciones_menu(p2)
         assert all(op.values()), f"Opciones de Gestion de prospectos faltantes: {op}"
         assert p2.locator("a[href*='SistemaWeb/EmailMarketing']").count() == 0, "Aparece Email Marketing"
@@ -173,10 +167,7 @@ def test_CP_013_permiso_retirado(dueno, ev, browser):
     try:
         ctx, p2 = _sesion_usuario(browser, C.CRM_2, C.CLAVE_CRM)
         antes = _opciones_menu(p2)
-        ruta_captura = ev.carpeta / "50_menu_antes.png"
-        p2.screenshot(path=str(ruta_captura))
-        with open(ruta_captura, "rb") as f:
-            allure.attach(f.read(), name=f"Captura 50_menu_antes", attachment_type=allure.attachment_type.PNG)
+        p2.screenshot(path=str(ev.carpeta / "50_menu_antes.png"))
         assert antes["prospectos"] and antes["calendario"] and antes["clientes"], f"Menu inicial: {antes}"
         cerrar_sesion(p2)
         p2.wait_for_url(re.compile("/Acceso"))
@@ -194,10 +185,7 @@ def test_CP_013_permiso_retirado(dueno, ev, browser):
         ev.paso("notificacion de modificacion")
         login(p2, C.CRM_2, C.CLAVE_CRM)
         despues = _opciones_menu(p2)
-        ruta_captura = ev.carpeta / "51_menu_despues.png"
-        p2.screenshot(path=str(ruta_captura))
-        with open(ruta_captura, "rb") as f:
-            allure.attach(f.read(), name=f"Captura 51_menu_despues", attachment_type=allure.attachment_type.PNG)
+        p2.screenshot(path=str(ev.carpeta / "51_menu_despues.png"))
         assert despues["prospectos"] and despues["clientes"], f"Menu final: {despues}"
         assert not despues["calendario"], f"Calendario sigue visible: {despues}"
     finally:
@@ -217,10 +205,7 @@ def test_CP_014_sin_permiso_email_marketing(dueno, ev, browser):
         ctx, p2 = _sesion_usuario(browser, C.CRM_1, C.CLAVE_CRM)
         p2.goto(f"{C.URL}/SistemaWeb/EmailMarketing/Configuracion/Perfiles/")
         p2.wait_for_load_state("load")
-        ruta_captura = ev.carpeta / "50_url_perfiles_correo.png"
-        p2.screenshot(path=str(ruta_captura))
-        with open(ruta_captura, "rb") as f:
-            allure.attach(f.read(), name=f"Captura 50_url_perfiles_correo", attachment_type=allure.attachment_type.PNG)
+        p2.screenshot(path=str(ev.carpeta / "50_url_perfiles_correo.png"))
         (ev.carpeta / "url_final.txt").write_text(p2.url, encoding="utf-8")
         assert "EmailMarketing/Configuracion/Perfiles" not in p2.url or p2.get_by_text(
             re.compile("Todavía no tienes acceso")).count() > 0, f"Se mostro Email Marketing en {p2.url}"
@@ -263,10 +248,7 @@ def test_CP_015_visibilidad_de_prospectos_por_usuario(page, ev, browser):
         login(p2, C.CRM_1, C.CLAVE_CRM)
         listado(p2, RUTA_PROSPECTOS)
         filas_u = buscar_y_filas(p2, "TST Prospecto Asignado")
-        ruta_captura = ev.carpeta / "vista_usuario_restringido.png"
-        p2.screenshot(path=str(ruta_captura))
-        with open(ruta_captura, "rb") as f:
-            allure.attach(f.read(), name=f"Captura vista_usuario_restringido", attachment_type=allure.attachment_type.PNG)
+        p2.screenshot(path=str(ev.carpeta / "vista_usuario_restringido.png"))
         n_u = filas_u.count()
         textos = [t.replace("\n", " ") for t in filas_u.all_inner_texts()]
         assert n_dueno == 2, f"El dueno ve {n_dueno} filas (esperado 2)"

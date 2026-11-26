@@ -1,6 +1,7 @@
 """Ayudantes del grupo B (Email marketing). Solo interfaz web (caja negra)."""
 import re
 import time
+from pathlib import Path
 from playwright.sync_api import Page, expect
 from . import config as C
 
@@ -9,6 +10,20 @@ RUTA_ETIQ = f"{EM}/EtiquetasV2"
 RUTA_LISTAS = f"{EM}/ListasSuscriptores"
 RUTA_PERFILES = f"{EM}/Configuracion/Perfiles"
 RUTA_CAMP = f"{EM}/Campanhas"
+
+
+def archivo_pdf(nombre: str = "TST-lista.pdf", carpeta: str = "data") -> Path:
+    """Genera un PDF valido (no vacio, con contenido minimo) para pruebas de rechazo de formato.
+    La plataforma necesita un PDF estructuralmente valido para reconocerlo como tal y mostrar
+    el mensaje de formato no permitido. Un archivo con solo el encabezado '%PDF-1.4' no basta."""
+    from reportlab.pdfgen import canvas
+    ruta = Path(carpeta) / nombre
+    ruta.parent.mkdir(exist_ok=True)
+    c = canvas.Canvas(str(ruta))
+    c.setFont("Helvetica", 12)
+    c.drawString(72, 720, "Archivo PDF de prueba para validacion de formatos.")
+    c.save()
+    return ruta
 
 
 def sufijo() -> str:
@@ -85,7 +100,7 @@ def etiqueta_eliminar_todas(page: Page, nombre: str):
 
 
 # ------------------------------------------------------------------ listas
-PERFIL = "Misael de Sume Clientes"   # unico perfil verificado de la cuenta de pruebas
+PERFIL = None  # se elige dinámicamente el primer perfil disponible
 
 
 def fila_exacta(page: Page, nombre: str):
@@ -99,7 +114,8 @@ def lista_llenar(page: Page, nombre: str = "", descripcion: str = "Lista de prue
     page.locator("input[name=nombre]").fill(nombre)
     if perfil:
         page.locator("button[title^='Seleccione un perfil']").click()
-        page.locator(".dropdown-menu.open:visible li a").filter(has_text="Misael").first.click()
+        # Selecciona el primer perfil real (indice 1, ya que el indice 0 es "Seleccione un perfil...")
+        page.locator(".dropdown-menu.open:visible li a").nth(1).click()
     page.locator("input[name=pagina_desuscripcion]").fill(url)
     page.locator("textarea[name=descripcion]").fill(descripcion)
 
@@ -286,7 +302,9 @@ def crear_lista_con_suscriptores(page: Page, prefijo: str = "TSTB"):
 
 def elegir_plantilla(pg: Page):
     """Paso 2 del asistente de campana/secuencia: las plantillas estan en acordeones (bootstrap collapse) cerrados.
-    Abre cada categoria hasta que haya un boton `.btnSelectionP` visible y pulsa el primero."""
+    Abre cada categoria hasta que haya un boton `.btnSelectionP` visible y pulsa el primero.
+    Confirma el modal que aparece tras la seleccion."""
+    import re
     for enlace in pg.locator("a[data-toggle=collapse][href^='#plantilla']").all():
         if not enlace.is_visible():          # categorias ocultas (p. ej. sin plantillas) no se pueden abrir
             continue
@@ -295,6 +313,14 @@ def elegir_plantilla(pg: Page):
         boton = pg.locator(".panel-collapse.in .btnSelectionP:visible")
         if boton.count() > 0:
             boton.first.click()
+            # Confirmar modal "¿Estas seguro de que deseas seleccionar esta plantilla?"
+            pg.wait_for_timeout(1500)
+            modal = pg.locator(".bootstrap-dialog:visible, .modal.in")
+            if modal.count() > 0:
+                btns = modal.first.locator("button:not(.close)")
+                if btns.count() > 0:
+                    btns.last.click()
+                    pg.wait_for_timeout(2000)
             return
     # ultimo recurso: pulsar por JavaScript el primer boton de seleccion aunque este oculto por el diseno
     pg.evaluate("() => { const b = document.querySelector('.btnSelectionP'); if (b) b.click(); }")

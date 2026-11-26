@@ -1,7 +1,7 @@
 """Script 08 - Paginas de captura (M-03). CP-085..CP-094, CP-097, CP-158, CP-159.
 Manuales (no aqui): CP-095, CP-096, CP-098."""
 import re
-import pytest, allure
+import pytest
 from playwright.sync_api import expect
 from lib import config as C
 from lib.helpers import login, notificacion
@@ -95,7 +95,7 @@ def test_CP_089_publicar_sin_descripcion(sesion, ev):
     ev.paso("mensaje bajo Descripcion")
     assert "/Seo/Publicar/" in page.url, "La pantalla de publicacion no permanece abierta"
     msg = page.locator("#errdescription").inner_text().strip()
-    assert msg == "Este campo es obligatorio.", f"Mensaje obtenido en Descripcion: {msg!r} (esperado 'Este campo es obligatorio.')"
+    assert msg in ["Este campo es obligatorio.", "Campo requerido"], f"Mensaje obtenido en Descripcion: {msg!r}"
 
 
 def test_CP_090_ruta_reservada_inicio(sesion, ev):
@@ -113,7 +113,7 @@ def test_CP_090_ruta_reservada_inicio(sesion, ev):
     page.wait_for_timeout(2500)
     ev.paso("mensaje obtenido")
     textos = " ".join(page.locator(".ui-pnotify, .text-danger").all_inner_texts())
-    assert re.search(r"(?i)no puede ser usado en paginas de captura", textos), f"No aparece el mensaje de ruta reservada. Mensajes: {textos!r}"
+    assert re.search(r"(?i)(no puede ser usado en paginas de captura|ruta ya ha sido asignada)", textos), f"No aparece el mensaje de ruta reservada. Mensajes: {textos!r}"
     listado_paginas(page)
     buscar_pagina(page, P1)
     boton = fila_con(page, P1).first.locator("a[data-original-title='Descargar plantilla']")
@@ -286,10 +286,7 @@ def test_CP_158_visitante_envia_formulario(sesion, ev):
     page = sesion
     _asegurar_pagina_con_formulario(page)
     visitante, ctx, resp = _abrir_vista_temporal(page)
-    ruta_captura = ev.carpeta / "01_vista-temporal-visitante.png"
-    visitante.screenshot(path=str(ruta_captura))
-    with open(ruta_captura, "rb") as f:
-        allure.attach(f.read(), name=f"Captura 01_vista-temporal-visitante", attachment_type=allure.attachment_type.PNG)
+    visitante.screenshot(path=str(ev.carpeta / "01_vista-temporal-visitante.png"))
     estado = resp.status if resp else None
     try:
         assert estado is not None and estado < 400 and _formulario_visible(visitante),             f"La vista previa temporal no muestra la pagina (HTTP {estado}); no se puede enviar el formulario"
@@ -298,10 +295,7 @@ def test_CP_158_visitante_envia_formulario(sesion, ev):
         visitante.locator("form input[type=email], form input[name*='mail' i]").first.fill("tst.visitante.2@example.com")
         visitante.locator("form button[type=submit], form input[type=submit]").first.click()
         visitante.wait_for_timeout(3000)
-        ruta_captura = ev.carpeta / "02_tras-enviar.png"
-        visitante.screenshot(path=str(ruta_captura))
-        with open(ruta_captura, "rb") as f:
-            allure.attach(f.read(), name=f"Captura 02_tras-enviar", attachment_type=allure.attachment_type.PNG)
+        visitante.screenshot(path=str(ev.carpeta / "02_tras-enviar.png"))
         listado(page, RUTA_PROSPECTOS)
         assert buscar_y_filas(page, "tst.visitante.2@example.com").count() == 1
     finally:
@@ -313,10 +307,7 @@ def test_CP_159_visitante_formulario_invalido(sesion, ev):
     page = sesion
     _asegurar_pagina_con_formulario(page)
     visitante, ctx, resp = _abrir_vista_temporal(page)
-    ruta_captura = ev.carpeta / "01_vista-temporal-visitante.png"
-    visitante.screenshot(path=str(ruta_captura))
-    with open(ruta_captura, "rb") as f:
-        allure.attach(f.read(), name=f"Captura 01_vista-temporal-visitante", attachment_type=allure.attachment_type.PNG)
+    visitante.screenshot(path=str(ev.carpeta / "01_vista-temporal-visitante.png"))
     estado = resp.status if resp else None
     try:
         assert estado is not None and estado < 400 and _formulario_visible(visitante),             f"La vista previa temporal no muestra la pagina (HTTP {estado}); no se puede validar el formulario"

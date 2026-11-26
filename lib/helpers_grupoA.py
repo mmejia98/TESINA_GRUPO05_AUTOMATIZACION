@@ -4,7 +4,7 @@ from playwright.sync_api import Page, expect
 from . import config as C
 from .helpers import notificacion
 
-ID_CUENTA = "1041"   # id del dueno visible en /SistemaWeb/Perfil/<id> (se descubre desde el menu si cambia)
+ID_CUENTA = "1041"   # id del dueno visible en /SistemaWeb/Perfil/<id>
 
 
 def id_perfil(page: Page) -> str:
@@ -19,10 +19,18 @@ def ir_usuarios(page: Page):
 
 
 def buscar_usuario(page: Page, texto: str):
+    """Busca un usuario por texto usando el botón 'Buscar' del listado DataTables."""
     caja = page.get_by_placeholder(re.compile("Buscar", re.I)).first
     caja.fill(texto)
-    caja.press("Enter")
-    page.wait_for_timeout(800)
+
+    page.locator("button[data-original-title='Buscar']").click()
+    page.wait_for_timeout(1500)  # Esperar a que se actualice el listado
+
+
+def limpiar_busqueda_usuario(page: Page):
+    """Limpia el filtro de búsqueda del listado de usuarios."""
+    page.locator("button[data-original-title='Limpiar']").click()
+    page.wait_for_timeout(1000)
 
 
 def fila_usuario(page: Page, correo: str):

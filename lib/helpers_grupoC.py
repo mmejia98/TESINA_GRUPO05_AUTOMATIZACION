@@ -10,11 +10,9 @@ UA_ESCRITORIO = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
 
 
 @pytest.fixture(scope="session")
-def browser_context_args(browser_context_args, pytestconfig):
+def browser_context_args(browser_context_args):
     """La plataforma redirige a /SoloEscritorio si el agente es 'HeadlessChrome'. Se declara Chrome de
     escritorio, equivalente a abrir el navegador de un usuario real (alternativa: ?tablet=1 en la URL)."""
-    if pytestconfig.getoption("--perfil"):
-        return browser_context_args   # adaptabilidad: no se fuerza el escritorio
     return {**browser_context_args, "user_agent": UA_ESCRITORIO,
             "viewport": {"width": 1366, "height": 900}, "locale": "es-SV"}
 
@@ -64,8 +62,6 @@ def buscar_en_listado(page: Page, texto: str):
     cerrar_popovers(page)
     caja = page.get_by_placeholder("Buscar...").first
     caja.fill(texto)
-    # El botón correcto es el que está junto al cuadro (mismo input-group). El primer 'Buscar' visible de la página es el del
-    # panel de filtros (fecha/usuario/estado), que ignora el texto y deja el listado sin filtrar.
     caja.locator("xpath=following-sibling::div[contains(@class,'input-group-btn')]//button[@data-original-title='Buscar']").click()
     page.wait_for_timeout(1200)
 
@@ -240,25 +236,65 @@ def guardar_producto(page: Page, nombre: str, tipo="Servicio", precio="100", can
     page.locator("button:has-text('Guardar'):visible").first.click()
 
 
-# REVISAR: elegir una imagen de la biblioteca NO completa el campo oculto #hdnFotografia (comprobado 12/11); la creación automática de productos
-# físicos queda sin resolver. Los tests usan el producto TST-PROD-001 que ya existe en la cuenta.
+# ------------------------------------------------------------------ fotografía de productos
+def _generar_y_subir_imagen(page: Page, img_path: str, color: str = "blue"):
+    """Genera una imagen PNG simple y la sube a la biblioteca de imágenes del diálogo."""
+    from PIL import Image
+    img = Image.new('RGB', (400, 400), color=color)
+    img.save(img_path)
+    
+    dlg = page.locator('.bootstrap-dialog:visible').last
+    dlg.locator('input[type=file]').first.set_input_files(img_path)
+    page.wait_for_timeout(5000)  # esperar a que se suba
+    
+    # Seleccionar la última imagen del select
+    page.evaluate('''() => {
+        const sel = document.querySelector("#slBiblioteca");
+        const options = [...sel.options].filter(o => o.value);
+        if (options.length > 0) {
+            sel.value = options[options.length - 1].value;
+            if (window.jQuery) jQuery(sel).trigger("change");
+        }
+    }''')
+    page.wait_for_timeout(1000)
+    
+    # Hacer clic en el botón para confirmar
+    btn = dlg.locator('#btnCrearImagen')
+    if btn.count() > 0:
+        btn.first.click()
+        # Esperar a que el diálogo se cierre
+        try:
+            dlg.wait_for(state="hidden", timeout=10000)
+        except Exception:
+            # Si no se cierra automáticamente, cerrar manualmente
+            page.wait_for_timeout(1000)
+            dlg_cerrado = page.locator('.bootstrap-dialog:visible').last
+            if dlg_cerrado.count() > 0:
+                cerrar = dlg_cerrado.locator('.bootstrap-dialog-close-button button.close')
+                if cerrar.count() > 0:
+                    cerrar.first.click()
+                    page.wait_for_timeout(1000)
+
+
 def _elegir_fotografia(page: Page):
-    """La fotografía principal se elige de la biblioteca de imágenes: clic en la imagen, clic en una de la biblioteca."""
+    """Abre la biblioteca, sube una imagen generada y la selecciona como fotografía del producto."""
+    import tempfile, os, time
+    
+    # Abrir el diálogo de la biblioteca
     page.locator("#imgFotografia").click()
-    dlg = page.locator(".bootstrap-dialog:visible").last
-    expect(dlg).to_contain_text("Selecciona una imagen")
-    dlg.locator(".image_picker_image").first.click()
-    page.wait_for_timeout(800)
-    for nombre in ("Seleccionar", "Aceptar", "Guardar"):          # si el diálogo pide confirmar la selección
-        b = dlg.get_by_role("button", name=nombre)
-        if dlg.is_visible() and b.count() and b.first.is_visible():
-            b.first.click()
-            break
-    page.wait_for_timeout(800)
-    if page.locator(".bootstrap-dialog:visible").count():          # cerrar el diálogo si sigue abierto
-        cerrar = page.locator(".bootstrap-dialog:visible button.close").last
-        if cerrar.count():
-            cerrar.click()
+    page.wait_for_timeout(2000)
+    
+    img_path = os.path.join(tempfile.gettempdir(), f"fotografia_{os.getpid()}_{int(time.time())}.png")
+    try:
+        _generar_y_subir_imagen(page, img_path, color="blue")
+    finally:
+        # Esperar un poco para que Playwright libere el archivo
+        time.sleep(1)
+        try:
+            if os.path.exists(img_path):
+                os.remove(img_path)
+        except Exception:
+            pass  # Si no se puede eliminar, no es crítico
 
 
 def _completar_producto_fisico(page: Page):
@@ -270,7 +306,9 @@ def _completar_producto_fisico(page: Page):
     cad.select_option(index=1, force=True) if cad.is_visible() else cad.evaluate(
         "e => { e.selectedIndex = 1; $(e).selectpicker && $(e).selectpicker('refresh'); e.dispatchEvent(new Event('change')); }")
     page.locator("input[name='txtGanancia']").fill("10")
-    page.locator("input[name='peso']").fill("1")
+    peso = page.locator("input[name='peso']")
+    if peso.count() and peso.is_visible():
+        peso.fill("1")
     gracias = page.locator("input[name='urlAgradecimiento']")
     if gracias.count() and gracias.is_visible():
         gracias.fill("https://example.com/gracias")
@@ -308,8 +346,10 @@ def asegurar_referencia(page: Page, nombre: str):
 def abrir_form_prospecto(page: Page):
     """Prospectos > icono 'Agregar prospecto' > 'Agregar como nuevo' (abre el formulario en ventana nueva)."""
     listado(page, RUTA_PROSPECTOS)
-    page.locator("#iconoAgregar, a.btnAgregar").first.click()
-    expect(page.get_by_role("button", name="Agregar como nuevo")).to_be_visible()
+    # El boton puede ser #iconoAgregar, un enlace con clase btnAgregar, o un enlace con texto "Agregar prospecto"
+    btn = page.locator("#iconoAgregar, a.btnAgregar, a:has-text('Agregar prospecto')").first
+    btn.click()
+    expect(page.get_by_role("button", name="Agregar como nuevo")).to_be_visible(timeout=10000)
     with page.context.expect_page() as nueva:
         page.get_by_role("button", name="Agregar como nuevo").click()
     f = nueva.value
@@ -327,7 +367,9 @@ def agregar_producto_a_form(f: Page, nombre_producto: str, cantidad="1", precio=
     dlg.locator(".bootstrap-select button.dropdown-toggle").first.click()
     dlg.locator(".bootstrap-select li a").filter(has_text=nombre_producto).first.click()
     f.keyboard.press("Escape") if False else dlg.locator(".modal-title, .bootstrap-dialog-title").first.click()
-    dlg.locator("#btnAgregar").click()
+    # El botón cambia según el contexto: Clientes usa #btnEliminar, Prospectos usa #btnAgregar
+    btn = dlg.locator("#btnAgregar:visible, #btnEliminar:visible").first
+    btn.click()
     pausa(f, 800)
     fila = f.locator("#tblProductosVenta tbody tr").filter(has_text=nombre_producto).first
     if cantidad != "1":
@@ -469,9 +511,19 @@ def escribir_comentario(pagina: Page, texto: str):
     está oculto. Se escribe en el cuerpo editable del iframe, como lo haría una persona."""
     cuerpo = pagina.frame_locator("iframe.wysihtml5-sandbox").first.locator("body")
     cuerpo.click()
+    pagina.wait_for_timeout(500)
     cuerpo.press_sequentially(texto, delay=5)       # teclas reales: el editor sincroniza el textarea oculto
-    pagina.evaluate("""() => { const t = document.querySelector('#comentario'); const w = window.jQuery && jQuery(t).data('wysihtml5');
-        if (w && w.editor && w.editor.synchronizer) w.editor.synchronizer.sync(); }""")
-    pagina.wait_for_timeout(300)
-    if not pagina.locator("#comentario").input_value().strip():      # respaldo: el campo oculto debe llevar el texto
+    pagina.wait_for_timeout(1000)
+    # Forzar sincronización del editor WYSIWYG con el textarea oculto
+    pagina.evaluate("""() => { 
+        const t = document.querySelector('#comentario'); 
+        const w = window.jQuery && jQuery(t).data('wysihtml5');
+        if (w && w.editor && w.editor.synchronizer) w.editor.synchronizer.sync(); 
+    }""")
+    pagina.wait_for_timeout(500)
+    # Verificar que el texto llegó al textarea oculto
+    valor = pagina.locator("#comentario").input_value().strip()
+    if not valor or texto not in valor:
+        # Respaldo: escribir directamente en el textarea oculto
         pagina.evaluate("t => { document.querySelector('#comentario').value = t; }", texto)
+        pagina.wait_for_timeout(300)

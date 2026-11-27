@@ -27,10 +27,20 @@ CRM_2 = cfg("USUARIO_CRM_RESTRINGIDO_2", "")
 CLAVE_CRM = cfg("CLAVE_CRM_RESTRINGIDO", "")
 CORREO_PERFIL_ENVIO = cfg("CORREO_PERFIL_ENVIO", "")
 
+# Control de ventana de ejecución
+# true = Restringir al horario autorizado, false = permitir en cualquier momento
+VENTANA_EJECUCION = cfg("VENTANA_EJECUCION", "true").lower() == "true"
+
+# ---------------------------------------------------------------------------
+# Configuración para herramientas de post-procesamiento (futura implementación)
+# ---------------------------------------------------------------------------
+# La siguiente variable se usará cuando se incluyan las herramientas de
+# actualización de matriz y generación de reportes.
+# MATRIZ_ORIGEN = PROYECTO / cfg("MATRIZ_ORIGEN", "matriz/GRUPO-05-CDE115-2026-TESINA_MATRIZ_CASOS_PRUEBA.xlsx")
+
 # Carpetas de salida (se ignoran en Git; se archivan por ciclo)
 EVIDENCIAS = PROYECTO / "evidencias" / f"ciclo{CICLO}"
 RESULTADOS = PROYECTO / "resultados"
-MATRIZ_ORIGEN = PROYECTO / "matriz" / "GRUPO-05-CDE115-2026-TESINA_MATRIZ_CASOS_PRUEBA.xlsx"
 
 # Ventana autorizada para ejecutar contra preproduccion (Tabla 6 de la tesina)
 VENTANAS = {  # dia de la semana (0=lunes) -> (hora_inicio, hora_fin)

@@ -36,19 +36,27 @@ def pytest_addoption(parser):
 def pytest_sessionstart(session):
     session.config._t0 = time.time()
     session.config._inicio = datetime.now()
-    ahora = datetime.now()
-    ini, fin = C.VENTANAS.get(ahora.weekday(), (None, None))
-    dentro = ini is not None and ini <= ahora.hour < fin
-    session.config._ventana = {"dentro": dentro, "excepcion": False, "autoriza": ""}
-    _tomar_candado()
-    if dentro:
-        return
-    if session.config.getoption("--fuera-de-ventana") and session.config.getoption("--autoriza"):
-        session.config._ventana.update(excepcion=True, autoriza=session.config.getoption("--autoriza"))
-        print(f"\n[VENTANA] Fuera de ventana con excepcion autorizada por: {session.config._ventana['autoriza']}")
-        return
-    pytest.exit("Fuera de la ventana autorizada (Tabla 6). Use --fuera-de-ventana --autoriza \"Nombre\" "
-                "solo con autorizacion del responsable tecnico.", returncode=3)
+    
+    # Verificar ventana horaria solo si VENTANA_EJECUCION está activada
+    if C.VENTANA_EJECUCION:
+        ahora = datetime.now()
+        ini, fin = C.VENTANAS.get(ahora.weekday(), (None, None))
+        dentro = ini is not None and ini <= ahora.hour < fin
+        session.config._ventana = {"dentro": dentro, "excepcion": False, "autoriza": ""}
+        _tomar_candado()
+        if dentro:
+            return
+        if session.config.getoption("--fuera-de-ventana") and session.config.getoption("--autoriza"):
+            session.config._ventana.update(excepcion=True, autoriza=session.config.getoption("--autoriza"))
+            print(f"\n[VENTANA] Fuera de ventana con excepcion autorizada por: {session.config._ventana['autoriza']}")
+            return
+        pytest.exit("Fuera de la ventana autorizada (Tabla 6). Use --fuera-de-ventana --autoriza \"Nombre\" "
+                    "solo con autorizacion del responsable tecnico.", returncode=3)
+    else:
+        # Ventana de ejecución desactivada: permitir ejecución en cualquier momento
+        session.config._ventana = {"dentro": True, "excepcion": True, "autoriza": "VENTANA_EJECUCION=false"}
+        _tomar_candado()
+        print("\n[VENTANA] Ejecución permitida (VENTANA_EJECUCION=false en .env)")
 
 
 def _tomar_candado():

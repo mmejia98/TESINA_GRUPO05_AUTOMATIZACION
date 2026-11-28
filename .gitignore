@@ -3,5 +3,6 @@ __pycache__/
 *.pyc
 resultados/
 evidencias/
+test-results/
 .pytest_cache/
 venv/

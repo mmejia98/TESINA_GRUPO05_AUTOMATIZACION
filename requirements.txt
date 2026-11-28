@@ -6,3 +6,4 @@ openpyxl==3.1.5
 python-docx==1.2.0
 lxml
 reportlab>=5.0.0
+allure-pytest

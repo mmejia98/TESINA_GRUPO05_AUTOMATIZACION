@@ -3,8 +3,8 @@ import os
 from pathlib import Path
 from dotenv import dotenv_values
 
-RAIZ = Path(__file__).resolve().parents[1]          # .../scripts
-PROYECTO = RAIZ.parent                              # .../etapa2-automatizacion
+RAIZ = Path(__file__).resolve().parents[1]          # .../scripts o raíz del repo
+PROYECTO = RAIZ.parent if RAIZ.name == "scripts" else RAIZ
 _env = {**dotenv_values(RAIZ / ".env"), **{k: v for k, v in os.environ.items() if k in dotenv_values(RAIZ / ".env")}}
 
 
@@ -43,7 +43,10 @@ EVIDENCIAS = PROYECTO / "evidencias" / f"ciclo{CICLO}"
 RESULTADOS = PROYECTO / "resultados"
 
 # Ventana autorizada para ejecutar contra preproduccion (Tabla 6 de la tesina)
-VENTANAS = {  # dia de la semana (0=lunes) -> (hora_inicio, hora_fin)
-    **{d: (20, 23) for d in range(0, 5)},
-    5: (13, 18),
+# Los horarios se leen desde scripts/.env para permitir configuración por cliente.
+_vds = cfg("VENTANA_DIAS_SEMANA", "20,23").split(",")
+_vsab = cfg("VENTANA_SABADO", "13,18").split(",")
+VENTANAS = {
+    **{d: (int(_vds[0]), int(_vds[1])) for d in range(0, 5)},   # 0=lunes ... 4=viernes
+    5: (int(_vsab[0]), int(_vsab[1])),                          # 5=sábado
 }
